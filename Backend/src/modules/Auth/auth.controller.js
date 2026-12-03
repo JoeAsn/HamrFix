@@ -6,4 +6,4 @@ async function register(req, res) {
   res.status(201).json({ success: true, data: account });
 }
 
-export default authController(register);
+export default asyncHandler(register);
