@@ -5,6 +5,7 @@ function appErrorHander(err , req , res , next){
             status : err.status ,
             errorcode : err.errorCode ,
             message : err.message ,
+            ...(err.details ? { details: err.details } : {}),
         }
     )
 }
