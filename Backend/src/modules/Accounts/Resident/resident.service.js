@@ -1,10 +1,17 @@
 import ErrorAPI from "../../../shared/errors/AppError.js";
 import {
     findLocationByName,
+    getAccountByUserId,
     updateResidentInfo as updateResidentInfoRepo,
 } from "./resident.repository.js";
 
 const RESIDENT_FIELDS = new Set(["name", "phone", "area"]);
+
+export async function GetAccount(userId) {
+    const account = await getAccountByUserId(userId);
+    if (!account) throw new ErrorAPI("Account not found.", 404);
+    return account;
+}
 
 export async function UpdateResidentInfo(data, userId){
     if (!data || typeof data !== "object" || Array.isArray(data)) {

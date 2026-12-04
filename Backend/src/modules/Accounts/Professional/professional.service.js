@@ -1,7 +1,7 @@
 import ErrorAPI from "../../../shared/errors/AppError.js";
 import { upsertProfessionalProfile } from "./professional.repository.js";
 
-const PROFESSIONAL_FIELDS = new Set(["profession", "category", "bio", "phone", "telegram", "services"]);
+const PROFESSIONAL_FIELDS = new Set(["profession", "category", "bio", "phone", "telegram", "services", "areas"]);
 
 export async function updateProfessionalProfile(data, userId) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -62,6 +62,28 @@ export async function updateProfessionalProfile(data, userId) {
     throw new ErrorAPI("Service names must be unique within the profile.", 400);
   }
 
+  if (!Array.isArray(data.areas) || data.areas.length < 1 || data.areas.length > 3) {
+    throw new ErrorAPI("Choose one to three professional service areas.", 400);
+  }
+
+  const areas = data.areas.map((area, index) => {
+    if (!area || typeof area !== "object" || Array.isArray(area) || typeof area.name !== "string" || typeof area.isPrimary !== "boolean") {
+      throw new ErrorAPI(`Service area ${index + 1} must include a name and primary flag.`, 400);
+    }
+    const name = area.name.trim();
+    if (!name || name.length > 100) {
+      throw new ErrorAPI(`Service area ${index + 1} must have a valid sub-city name.`, 400);
+    }
+    return { name, isPrimary: area.isPrimary };
+  });
+
+  if (areas.filter((area) => area.isPrimary).length !== 1) {
+    throw new ErrorAPI("Choose exactly one primary service area.", 400);
+  }
+  if (new Set(areas.map((area) => area.name.toLocaleLowerCase())).size !== areas.length) {
+    throw new ErrorAPI("Service areas must not contain duplicates.", 400);
+  }
+
   return upsertProfessionalProfile({
     userId,
     profession,
@@ -70,5 +92,6 @@ export async function updateProfessionalProfile(data, userId) {
     telegram: data.telegram?.trim() || null,
     category: data.category.trim(),
     services,
+    areas,
   });
 }

@@ -1,7 +1,7 @@
 import pool from "../../../config/database.js";
 import ErrorAPI from "../../../shared/errors/AppError.js";
 
-export async function upsertProfessionalProfile({ userId, profession, overview, contactPhone, telegram, category, services }) {
+export async function upsertProfessionalProfile({ userId, profession, overview, contactPhone, telegram, category, services, areas }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -44,6 +44,25 @@ export async function upsertProfessionalProfile({ userId, profession, overview, 
        SELECT $1, UNNEST($2::bigint[])`,
       [userId, serviceIds]
     );
+
+    const areaIds = [];
+    for (const area of areas) {
+      const areaResult = await client.query(
+        "SELECT id FROM locations WHERE LOWER(name) = LOWER($1)",
+        [area.name]
+      );
+      if (!areaResult.rows[0]) throw new ErrorAPI(`Unknown sub-city: ${area.name}.`, 400);
+      areaIds.push({ id: areaResult.rows[0].id, isPrimary: area.isPrimary });
+    }
+
+    await client.query("DELETE FROM professional_service_areas WHERE professional_id = $1", [userId]);
+    for (const area of areaIds) {
+      await client.query(
+        `INSERT INTO professional_service_areas (professional_id, location_id, is_primary)
+         VALUES ($1, $2, $3)`,
+        [userId, area.id, area.isPrimary]
+      );
+    }
 
     await client.query("COMMIT");
     return rows[0] ?? null;

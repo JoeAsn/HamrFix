@@ -1,6 +1,11 @@
 import asyncHandler from "../../../shared/utils/async-handler.js";
 import ErrorAPI from "../../../shared/errors/AppError.js";
-import { UpdateResidentInfo } from "./resident.service.js";
+import { GetAccount, UpdateResidentInfo } from "./resident.service.js";
+
+async function getAccount(req, res) {
+    const account = await GetAccount(req.user.id);
+    res.status(200).json({ success: true, data: account });
+}
 
 async function updateResident(req, res) {
     const userId = req.user?.id;
@@ -11,3 +16,4 @@ async function updateResident(req, res) {
 }
 
 export default asyncHandler(updateResident) ;
+export const getAccountHandler = asyncHandler(getAccount);

@@ -11,6 +11,38 @@ export type RegisteredAccount = {
 }
 export type AuthenticatedAccount = RegisteredAccount
 
+export type AccountProfile = {
+  id: number | string
+  fullName: string
+  email: string
+  phone: string | null
+  photo: string | null
+  area: string | null
+  professional: null | {
+    profession: string
+    overview: string | null
+    contactPhone: string
+    telegram: string | null
+    photo: string | null
+    category: string | null
+    services: Array<{ id: string; name: string; description: string | null }>
+    areas: Array<{ name: string; isPrimary: boolean }>
+  }
+}
+
+export async function getCurrentAccount(token: string): Promise<AccountProfile> {
+  const response = await fetch(`${API_BASE_URL}/api/account/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  const result = await response.json().catch(() => null) as
+    | { success?: boolean; data?: AccountProfile; message?: string }
+    | null
+  if (!response.ok || !result?.success || !result.data) {
+    throw new Error(result?.message ?? "Could not load your account from the server.")
+  }
+  return result.data
+}
+
 async function submitCredentials(
   path: string,
   input: { email: string; password: string },
@@ -92,6 +124,7 @@ export async function updateProfessionalAccount(
     phone: string
     telegram: string
     services: Array<{ name: string; description?: string }>
+    areas: Array<{ name: string; isPrimary: boolean }>
   },
 ): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/professional/edit`, {
