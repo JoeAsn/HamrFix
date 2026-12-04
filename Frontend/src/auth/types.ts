@@ -4,6 +4,7 @@ import type { ServiceOffering } from "../data/catalog"
 export type AccountView = "resident" | "professional"
 
 export type ProfessionalListing = {
+  status?: "draft" | "published"
   profession: string
   categoryId: CategoryId
   bio: string

@@ -19,6 +19,7 @@ const emptyListing: ProfessionalListing = {
   photo: "",
   areas: [],
   services: [],
+  status: "draft",
 }
 
 export function EditProfessionalPage() {
@@ -33,6 +34,8 @@ export function EditProfessionalPage() {
   const [serviceName, setServiceName] = useState("")
   const [serviceDescription, setServiceDescription] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [savedMessage, setSavedMessage] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (session && !session.professional) enableProfessional()
@@ -96,29 +99,47 @@ export function EditProfessionalPage() {
     }))
   }
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
+  async function saveProfile(status: "draft" | "published") {
+    setError(null)
+    setSavedMessage(null)
     if (!profile.profession.trim()) {
       setError("Enter your profession.")
       return
     }
-    if (!serviceAreas.primary_service_area) {
+    if (!profile.phone.trim()) {
+      setError("Enter a contact phone number.")
+      return
+    }
+    if (status === "published" && !serviceAreas.primary_service_area) {
       setError("Select a primary service area before saving your profile.")
       return
     }
-    if (profile.services.length === 0) {
+    if (status === "published" && profile.services.length === 0) {
       setError("List at least one service under your profession.")
       return
     }
+    setSaving(true)
     const message = await updateProfessional({
       ...profile,
-      areas: [serviceAreas.primary_service_area, ...serviceAreas.secondary_service_areas] as SubCity[],
-    })
+      areas: serviceAreas.primary_service_area
+        ? [serviceAreas.primary_service_area, ...serviceAreas.secondary_service_areas] as SubCity[]
+        : [],
+    }, status)
+    setSaving(false)
     if (message) {
       setError(message)
       return
     }
+    if (status === "draft") {
+      setSavedMessage("Draft saved. Residents cannot see it until you publish it.")
+      return
+    }
     navigate("/professional")
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault()
+    void saveProfile("published")
   }
 
   return (
@@ -136,6 +157,7 @@ export function EditProfessionalPage() {
             {error}
           </p>
         ) : null}
+        {savedMessage ? <p className="rounded-lg bg-tertiary-fixed px-4 py-3 text-sm text-on-tertiary-fixed" role="status">{savedMessage}</p> : null}
         <section className="rounded-xl bg-surface-lowest p-4 shadow-card sm:p-6">
           <h2 className="text-lg font-semibold text-primary">Identity</h2>
           <p className="mt-1 text-sm text-on-variant">Listed as {session.name}.</p>
@@ -324,9 +346,23 @@ export function EditProfessionalPage() {
           </button>
         </section>
 
-        <button type="submit" className="min-h-11 w-full rounded-lg bg-primary-container px-5 py-3 text-sm font-semibold text-on-primary sm:w-auto">
-          Save profile
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void saveProfile("draft")}
+            className="min-h-11 rounded-lg bg-surface-low px-5 py-3 text-sm font-semibold text-primary disabled:opacity-60"
+          >
+            Save draft
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="min-h-11 rounded-lg bg-primary-container px-5 py-3 text-sm font-semibold text-on-primary disabled:opacity-60"
+          >
+            {saving ? "Saving…" : "Save and publish"}
+          </button>
+        </div>
       </form>
     </div>
   )

@@ -1,7 +1,7 @@
 import ErrorAPI from "../../../shared/errors/AppError.js";
 import { upsertProfessionalProfile } from "./professional.repository.js";
 
-const PROFESSIONAL_FIELDS = new Set(["profession", "category", "bio", "phone", "telegram", "services", "areas"]);
+const PROFESSIONAL_FIELDS = new Set(["profession", "category", "bio", "phone", "telegram", "services", "areas", "status"]);
 
 export async function updateProfessionalProfile(data, userId) {
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -11,6 +11,11 @@ export async function updateProfessionalProfile(data, userId) {
   const unsupportedFields = Object.keys(data).filter((field) => !PROFESSIONAL_FIELDS.has(field));
   if (unsupportedFields.length) {
     throw new ErrorAPI(`Unsupported professional profile field: ${unsupportedFields.join(", ")}.`, 400);
+  }
+
+  const status = data.status ?? "published";
+  if (status !== "draft" && status !== "published") {
+    throw new ErrorAPI("Profile status must be draft or published.", 400);
   }
 
   if (typeof data.profession !== "string") {
@@ -33,15 +38,18 @@ export async function updateProfessionalProfile(data, userId) {
     throw new ErrorAPI("Telegram must be a string of 100 characters or fewer.", 400);
   }
 
-  if (typeof data.category !== "string" || data.category.trim().length === 0 || data.category.length > 100) {
+  const submittedServices = data.services ?? [];
+  if (!Array.isArray(submittedServices) || submittedServices.length > 20) {
+    throw new ErrorAPI("Services must be an array with no more than 20 items.", 400);
+  }
+  if (status === "published" && submittedServices.length === 0) {
+    throw new ErrorAPI("Add at least one service before publishing.", 400);
+  }
+  if (submittedServices.length > 0 && (typeof data.category !== "string" || data.category.trim().length === 0 || data.category.length > 100)) {
     throw new ErrorAPI("Choose a valid professional category.", 400);
   }
 
-  if (!Array.isArray(data.services) || data.services.length === 0 || data.services.length > 20) {
-    throw new ErrorAPI("Add between 1 and 20 services.", 400);
-  }
-
-  const services = data.services.map((service, index) => {
+  const services = submittedServices.map((service, index) => {
     if (!service || typeof service !== "object" || Array.isArray(service)) {
       throw new ErrorAPI(`Service ${index + 1} must be an object.`, 400);
     }
@@ -62,11 +70,15 @@ export async function updateProfessionalProfile(data, userId) {
     throw new ErrorAPI("Service names must be unique within the profile.", 400);
   }
 
-  if (!Array.isArray(data.areas) || data.areas.length < 1 || data.areas.length > 3) {
-    throw new ErrorAPI("Choose one to three professional service areas.", 400);
+  const submittedAreas = data.areas ?? [];
+  if (!Array.isArray(submittedAreas) || submittedAreas.length > 3) {
+    throw new ErrorAPI("Choose no more than three professional service areas.", 400);
+  }
+  if (status === "published" && submittedAreas.length === 0) {
+    throw new ErrorAPI("Choose a primary service area before publishing.", 400);
   }
 
-  const areas = data.areas.map((area, index) => {
+  const areas = submittedAreas.map((area, index) => {
     if (!area || typeof area !== "object" || Array.isArray(area) || typeof area.name !== "string" || typeof area.isPrimary !== "boolean") {
       throw new ErrorAPI(`Service area ${index + 1} must include a name and primary flag.`, 400);
     }
@@ -77,7 +89,7 @@ export async function updateProfessionalProfile(data, userId) {
     return { name, isPrimary: area.isPrimary };
   });
 
-  if (areas.filter((area) => area.isPrimary).length !== 1) {
+  if (areas.filter((area) => area.isPrimary).length !== (areas.length > 0 ? 1 : 0)) {
     throw new ErrorAPI("Choose exactly one primary service area.", 400);
   }
   if (new Set(areas.map((area) => area.name.toLocaleLowerCase())).size !== areas.length) {
@@ -90,8 +102,9 @@ export async function updateProfessionalProfile(data, userId) {
     overview: data.bio?.trim() || null,
     contactPhone: data.phone.trim(),
     telegram: data.telegram?.trim() || null,
-    category: data.category.trim(),
+    category: data.category?.trim() ?? null,
     services,
     areas,
+    status,
   });
 }

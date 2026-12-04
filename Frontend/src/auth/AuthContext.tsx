@@ -21,7 +21,7 @@ type AuthContextValue = {
     area: Session["area"]
     photo: string
   }) => Promise<string | null>
-  updateProfessional: (listing: ProfessionalListing) => Promise<string | null>
+  updateProfessional: (listing: ProfessionalListing, status: "draft" | "published") => Promise<string | null>
   enableProfessional: () => void
   setActiveView: (view: AccountView) => void
 }
@@ -68,6 +68,7 @@ function listingFromAccount(account: Awaited<ReturnType<typeof getCurrentAccount
   if (!profile) return null
   const category = CATEGORIES.find((item) => item.name.toLowerCase() === profile.category?.toLowerCase())
   return {
+    status: profile.status,
     profession: profile.profession,
     categoryId: category?.id ?? "plumbing",
     bio: profile.overview ?? "",
@@ -195,7 +196,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return error instanceof Error ? error.message : "Could not update your account."
         }
       },
-      async updateProfessional(listing) {
+      async updateProfessional(listing, status) {
         if (!session) return "Sign in to update your professional profile."
         try {
           await updateProfessionalAccount(session.authToken, {
@@ -206,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             telegram: listing.telegram,
             services: listing.services.map(({ name, description }) => ({ name, description })),
             areas: listing.areas.map((name, index) => ({ name, isPrimary: index === 0 })),
+            status,
           })
           const account = await getCurrentAccount(session.authToken)
           const savedListing = listingFromAccount(account)

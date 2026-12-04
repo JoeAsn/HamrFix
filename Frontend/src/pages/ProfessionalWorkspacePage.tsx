@@ -43,6 +43,12 @@ export function ProfessionalWorkspacePage() {
         </div>
       </div>
 
+      {listing.status !== "published" ? (
+        <p className="mt-6 rounded-lg bg-tertiary-fixed px-4 py-3 text-sm text-on-tertiary-fixed" role="status">
+          Draft profile · only you can see it. Complete the required details and choose Save and publish to make it public.
+        </p>
+      ) : null}
+
       {incomplete ? (
         <p className="mt-6 rounded-lg bg-tertiary-fixed px-4 py-3 text-sm text-on-tertiary-fixed">
           Finish your public listing so residents can understand your trade, services, and areas.

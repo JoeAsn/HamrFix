@@ -20,6 +20,7 @@ export type AccountProfile = {
   area: string | null
   professional: null | {
     profession: string
+    status: "draft" | "published"
     overview: string | null
     contactPhone: string
     telegram: string | null
@@ -125,6 +126,7 @@ export async function updateProfessionalAccount(
     telegram: string
     services: Array<{ name: string; description?: string }>
     areas: Array<{ name: string; isPrimary: boolean }>
+    status: "draft" | "published"
   },
 ): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/professional/edit`, {

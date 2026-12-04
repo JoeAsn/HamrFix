@@ -45,6 +45,8 @@ Household photo, name, email, optional phone, and sub-city. A card for the profe
 
 Photo, profession, overview, areas, and services. Edit requires exactly one primary service area and allows up to two optional additional sub-cities, for a maximum of three total. The area selector excludes the primary from additional options, supports removing additional areas and changing the primary, and displays a live selection count. On save, the frontend keeps the primary first in the existing `areas` list; no schema or storage change is implied. The workspace and account views label the first area as primary.
 
+**Save draft** stores the profile as private and keeps the editor open with a confirmation. **Save and publish** requires a profession, contact phone, at least one service, and exactly one primary service area; it publishes the profile so it can appear in public browse results.
+
 The professional workspace uses **Create a Listing** for the listing creation action, with supporting text: “Showcase your services and reach potential customers.”
 
 Unauthenticated users enter through login or sign up and return to `/professional/edit`. Authenticated residents and professionals go directly to `/professional/edit`; selecting Professional initializes the existing professional profile when necessary.

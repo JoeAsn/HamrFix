@@ -1,29 +1,33 @@
 import pool from "../../../config/database.js";
 import ErrorAPI from "../../../shared/errors/AppError.js";
 
-export async function upsertProfessionalProfile({ userId, profession, overview, contactPhone, telegram, category, services, areas }) {
+export async function upsertProfessionalProfile({ userId, profession, overview, contactPhone, telegram, category, services, areas, status }) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    const categoryResult = await client.query(
-      "SELECT id FROM categories WHERE LOWER(name) = LOWER($1)",
-      [category]
-    );
-    const categoryId = categoryResult.rows[0]?.id;
-    if (!categoryId) throw new ErrorAPI("Choose a category that exists.", 400);
+    let categoryId = null;
+    if (services.length > 0) {
+      const categoryResult = await client.query(
+        "SELECT id FROM categories WHERE LOWER(name) = LOWER($1)",
+        [category]
+      );
+      categoryId = categoryResult.rows[0]?.id;
+      if (!categoryId) throw new ErrorAPI("Choose a category that exists.", 400);
+    }
 
     const { rows } = await client.query(
       `INSERT INTO professional_profiles
          (user_id, profession, overview, contact_phone, telegram, status)
-       VALUES ($1, $2, $3, $4, $5, 'draft')
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (user_id) DO UPDATE SET
          profession = EXCLUDED.profession,
          overview = EXCLUDED.overview,
          contact_phone = EXCLUDED.contact_phone,
-         telegram = EXCLUDED.telegram
+         telegram = EXCLUDED.telegram,
+         status = EXCLUDED.status
        RETURNING user_id, profession, overview, contact_phone, telegram, status`,
-      [userId, profession, overview, contactPhone, telegram]
+      [userId, profession, overview, contactPhone, telegram, status]
     );
 
     const serviceIds = [];

@@ -27,7 +27,7 @@ The interface should feel like a civic directory: calm, readable, and aimed at f
 3. Review the listing.
 4. Switch back to resident view from the profile photo.
 
-Primary action: **Edit listing** / **Save profile**.
+Primary actions: **Edit listing**, **Save draft**, and **Save and publish**.
 
 ## Empty and error states
 
