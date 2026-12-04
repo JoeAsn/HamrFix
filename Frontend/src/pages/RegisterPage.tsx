@@ -13,9 +13,10 @@ export function RegisterPage() {
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const problem = register({ name, email, password, listTrade })
+    setError(null)
+    const problem = await register({ name, email, password, listTrade })
     if (problem) {
       setError(problem)
       return

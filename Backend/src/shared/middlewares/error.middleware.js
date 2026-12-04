@@ -1,4 +1,4 @@
-function appErrorHander(err , req , res , next){
+export default function appErrorHander(err , req , res , next){
     res.status(err.statusCode).json(
         {
             success : false ,

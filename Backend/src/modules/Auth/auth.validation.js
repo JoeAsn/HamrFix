@@ -21,24 +21,31 @@ const registrationSchema = z
   })
   .strict();
 
-function registrationValidation(req, res, next) {
-  const result = registrationSchema.safeParse(req.body);
+const loginSchema = z
+  .object({
+    email: z.string({ error: "Email is required" }).trim().email("Enter a valid email address").max(254),
+    password: z.string({ error: "Password is required" }).min(1, "Password is required"),
+  })
+  .strict();
 
-  if (!result.success) {
-    const details = result.error.issues.map(({ path, message }) => ({
-      field: path.join("."),
-      message,
-    }));
-    const error = new ErrorAPI(
-      details.map(({ message }) => message).join("; "),
-      400
-    );
-    error.details = details;
-    return next(error);
-  }
+function validate(schema) {
+  return function validateRequest(req, res, next) {
+    const result = schema.safeParse(req.body);
 
-  req.body = result.data;
-  next();
+    if (!result.success) {
+      const details = result.error.issues.map(({ path, message }) => ({
+        field: path.join("."),
+        message,
+      }));
+      const error = new ErrorAPI(details.map(({ message }) => message).join("; "), 400);
+      error.details = details;
+      return next(error);
+    }
+
+    req.body = result.data;
+    next();
+  };
 }
 
-export default registrationValidation;
+export const registrationValidation = validate(registrationSchema);
+export const loginValidation = validate(loginSchema);

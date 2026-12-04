@@ -1,6 +1,6 @@
 import pool from "../../config/database.js";
 import ErrorAPI from "../../shared/errors/AppError.js";
-
+import { verifyPassword } from "../../shared/Hashing/password-hasher.js";
 export async function registerRepo({ fullName, email, hashedPassword }) {
   try {
     const { rows } = await pool.query(
@@ -23,4 +23,27 @@ export async function registerRepo({ fullName, email, hashedPassword }) {
 
     throw error;
   }
+}
+export async function isRegistered(email) {
+  const user = await pool.query(`SELECT email FROM users WHERE email = $1` , [email]) ;
+  return user.rowCount > 0;
+}
+export async function loginRepo(email, password) {
+  const { rows } = await pool.query(
+    `SELECT id, name AS full_name, email, password_hash
+     FROM users
+     WHERE email = $1`,
+    [email]
+  );
+  const user = rows[0];
+
+  if (!user || !(await verifyPassword(user.password_hash, password))) {
+    throw new ErrorAPI("Invalid email or password", 401);
+  }
+
+  return {
+    id: user.id,
+    fullName: user.full_name,
+    email: user.email,
+  };
 }

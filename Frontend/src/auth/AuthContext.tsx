@@ -1,11 +1,12 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
 import { PROFESSIONALS, type SubCity } from "../data/catalog"
 import type { AccountView, ProfessionalListing, Session } from "./types"
+import { loginAccount, registerAccount } from "../data/api"
 
 type AuthContextValue = {
   session: Session | null
-  login: (email: string, password: string) => string | null
-  register: (input: { name: string; email: string; password: string; listTrade?: boolean }) => string | null
+  login: (email: string, password: string) => Promise<string | null>
+  register: (input: { name: string; email: string; password: string; listTrade?: boolean }) => Promise<string | null>
   logout: () => void
   updateHousehold: (input: {
     name: string
@@ -66,22 +67,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
-      login(email, password) {
+      async login(email, password) {
         if (!email.trim() || password.length < 8) {
           return "Enter a valid email and a password of at least 8 characters."
         }
-        const matchingPro = PROFESSIONALS.find(
-          (pro) => `${pro.name.split(" ")[0].toLowerCase()}@hamrfix.et` === email.toLowerCase(),
-        )
-        if (matchingPro) {
+        try {
+          const account = await loginAccount({ email, password })
+          const matchingPro = PROFESSIONALS.find(
+            (pro) => `${pro.name.split(" ")[0].toLowerCase()}@hamrfix.et` === account.email.toLowerCase(),
+          )
           persist({
-            name: matchingPro.name,
-            email,
-            phone: matchingPro.phone,
-            area: (matchingPro.areas[0]?.name as SubCity | undefined) ?? "Bole",
-            photo: matchingPro.photo,
-            activeView: "professional",
-            professional: {
+            name: account.fullName,
+            email: account.email,
+            phone: matchingPro?.phone ?? "",
+            area: (matchingPro?.areas[0]?.name as SubCity | undefined) ?? "Bole",
+            photo: matchingPro?.photo ?? "",
+            activeView: matchingPro ? "professional" : "resident",
+            professional: matchingPro ? {
               profession: matchingPro.profession,
               categoryId: matchingPro.categoryId,
               bio: matchingPro.bio,
@@ -90,28 +92,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               photo: matchingPro.photo,
               areas: matchingPro.areas.map((area) => area.name as SubCity),
               services: matchingPro.services,
-            },
+            } : null,
           })
           return null
+        } catch (error) {
+          return error instanceof Error ? error.message : "Login failed. Please try again."
         }
-        persist({
-          name: email.split("@")[0] || "Resident",
-          email,
-          phone: "",
-          area: "Bole",
-          photo: "",
-          activeView: "resident",
-          professional: null,
-        })
-        return null
       },
-      register({ name, email, password, listTrade }) {
+      async register({ name, email, password, listTrade }) {
         if (!name.trim()) return "Enter your full name."
         if (!email.includes("@")) return "Enter a valid email address."
         if (password.length < 8) return "Password must be at least 8 characters."
+        let account
+        try {
+          account = await registerAccount({ fullName: name, email, password })
+        } catch (error) {
+          return error instanceof Error ? error.message : "Registration failed. Please try again."
+        }
         persist({
-          name,
-          email,
+          name: account.fullName,
+          email: account.email,
           phone: "",
           area: "Bole",
           photo: "",
