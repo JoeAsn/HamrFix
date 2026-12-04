@@ -2,6 +2,61 @@ import { CATEGORIES, type Professional } from "./catalog"
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ""
 
+export type RegisteredAccount = { id: number | string; fullName: string; email: string }
+export type AuthenticatedAccount = RegisteredAccount
+
+async function submitCredentials(
+  path: string,
+  input: { email: string; password: string },
+  fallback: string,
+  networkError: string,
+) {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    })
+  } catch {
+    throw new Error(networkError)
+  }
+
+  const result = await response.json().catch(() => null) as
+    | { success?: boolean; data?: AuthenticatedAccount; message?: string; details?: Array<{ message: string }> }
+    | null
+
+  if (!response.ok) {
+    if (path === "/api/signup" && response.status === 409) {
+      throw new Error("An account with this email already exists. Try logging in instead.")
+    }
+    const message = result?.message
+      ?? result?.details?.map((detail) => detail.message).filter(Boolean).join("; ")
+      ?? fallback
+    throw new Error(message)
+  }
+  if (!result?.success || !result.data) throw new Error(fallback)
+  return result.data
+}
+
+export async function registerAccount(input: { fullName: string; email: string; password: string }): Promise<RegisteredAccount> {
+  return submitCredentials(
+    "/api/signup",
+    input,
+    "The account could not be created because of a server error. Please try again later.",
+    "Could not reach the server. Check your internet connection and try again.",
+  )
+}
+
+export async function loginAccount(input: { email: string; password: string }): Promise<AuthenticatedAccount> {
+  return submitCredentials(
+    "/api/login",
+    input,
+    "Login failed because of a server error. Please try again later.",
+    "Could not reach the server. Check your internet connection and try again.",
+  )
+}
+
 type ApiProfessional = Omit<Partial<Professional>, "areas" | "services"> & {
   id: number | string
   name: string

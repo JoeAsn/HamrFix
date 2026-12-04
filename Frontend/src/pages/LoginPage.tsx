@@ -16,14 +16,15 @@ export function LoginPage() {
     return <Navigate to={next || home} replace />
   }
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    const problem = login(email, password)
+    setError(null)
+    const problem = await login(email, password)
     if (problem) {
       setError(problem)
       return
     }
-    navigate(next || (email.toLowerCase().includes("@hamrfix.et") ? "/professional" : "/account"))
+    navigate(next || "/account")
   }
 
   return (
