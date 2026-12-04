@@ -2,7 +2,13 @@ import { CATEGORIES, type Professional } from "./catalog"
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ""
 
-export type RegisteredAccount = { id: number | string; fullName: string; email: string }
+export type RegisteredAccount = {
+  id: number | string
+  fullName: string
+  email: string
+  token: string
+  expiresAt: string
+}
 export type AuthenticatedAccount = RegisteredAccount
 
 async function submitCredentials(
@@ -55,6 +61,60 @@ export async function loginAccount(input: { email: string; password: string }): 
     "Login failed because of a server error. Please try again later.",
     "Could not reach the server. Check your internet connection and try again.",
   )
+}
+
+export async function updateResidentAccount(
+  token: string,
+  input: { name: string; phone: string; area: string },
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/account/edit`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  })
+  const result = await response.json().catch(() => null) as
+    | { message?: string; details?: Array<{ message: string }> }
+    | null
+  if (!response.ok) {
+    throw new Error(result?.message ?? result?.details?.map((detail) => detail.message).join("; ") ?? "Could not update account.")
+  }
+}
+
+export async function updateProfessionalAccount(
+  token: string,
+  input: {
+    profession: string
+    category: string
+    bio: string
+    phone: string
+    telegram: string
+    services: Array<{ name: string; description?: string }>
+  },
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/professional/edit`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  })
+  const result = await response.json().catch(() => null) as
+    | { message?: string; details?: Array<{ message: string }> }
+    | null
+  if (!response.ok) {
+    throw new Error(result?.message ?? result?.details?.map((detail) => detail.message).join("; ") ?? "Could not update professional profile.")
+  }
+}
+
+export async function logoutAccount(token: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/logout`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  })
 }
 
 type ApiProfessional = Omit<Partial<Professional>, "areas" | "services"> & {

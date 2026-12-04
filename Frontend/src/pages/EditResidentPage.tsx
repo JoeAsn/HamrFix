@@ -11,12 +11,17 @@ export function EditResidentPage() {
   const [phone, setPhone] = useState(session?.phone ?? "")
   const [area, setArea] = useState<SubCity | "">(session?.area ?? "")
   const [photo, setPhoto] = useState(session?.photo ?? "")
+  const [error, setError] = useState<string | null>(null)
 
   if (!session) return <Navigate to="/login?next=/account/edit" replace />
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault()
-    updateHousehold({ name, phone, area, photo })
+    const message = await updateHousehold({ name, phone, area, photo })
+    if (message) {
+      setError(message)
+      return
+    }
     navigate("/account")
   }
 
@@ -27,6 +32,7 @@ export function EditResidentPage() {
       </Link>
       <h1 className="mt-3 text-2xl font-semibold text-primary sm:text-3xl">Edit household details</h1>
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-xl bg-surface-lowest p-4 shadow-card sm:p-6">
+        {error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
         <PhotoField name={name} photo={photo} onChange={setPhoto} label="Resident photo" />
         <div>
           <label className="mb-1 block text-sm font-semibold" htmlFor="name">

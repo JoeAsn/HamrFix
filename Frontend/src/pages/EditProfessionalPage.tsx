@@ -96,7 +96,7 @@ export function EditProfessionalPage() {
     }))
   }
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!profile.profession.trim()) {
       setError("Enter your profession.")
@@ -110,10 +110,14 @@ export function EditProfessionalPage() {
       setError("List at least one service under your profession.")
       return
     }
-    updateProfessional({
+    const message = await updateProfessional({
       ...profile,
       areas: [serviceAreas.primary_service_area, ...serviceAreas.secondary_service_areas] as SubCity[],
     })
+    if (message) {
+      setError(message)
+      return
+    }
     navigate("/professional")
   }
 

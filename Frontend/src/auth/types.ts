@@ -15,6 +15,7 @@ export type ProfessionalListing = {
 }
 
 export type Session = {
+  authToken: string
   name: string
   email: string
   phone: string

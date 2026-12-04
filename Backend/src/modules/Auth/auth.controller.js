@@ -11,7 +11,13 @@ async function login(req, res) {
   res.status(200).json({ success: true, data: account });
 }
 
+async function logout(req, res) {
+  await authService.logout(req.authTokenHash);
+  res.status(204).end();
+}
+
 export default {
   register: asyncHandler(register),
   login: asyncHandler(login),
+  logout: asyncHandler(logout),
 };

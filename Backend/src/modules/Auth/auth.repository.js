@@ -47,3 +47,26 @@ export async function loginRepo(email, password) {
     email: user.email,
   };
 }
+
+export async function createAuthSession({ userId, tokenHash, expiresAt }) {
+  await pool.query(
+    `INSERT INTO auth_sessions (user_id, token_hash, expires_at)
+     VALUES ($1, $2, $3)`,
+    [userId, tokenHash, expiresAt]
+  );
+}
+
+export async function findActiveAuthSession(tokenHash) {
+  const { rows } = await pool.query(
+    `SELECT u.id, u.email
+     FROM auth_sessions AS s
+     JOIN users AS u ON u.id = s.user_id
+     WHERE s.token_hash = $1 AND s.expires_at > NOW()`,
+    [tokenHash]
+  );
+  return rows[0] ?? null;
+}
+
+export async function deleteAuthSession(tokenHash) {
+  await pool.query("DELETE FROM auth_sessions WHERE token_hash = $1", [tokenHash]);
+}

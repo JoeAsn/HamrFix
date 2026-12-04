@@ -1,0 +1,56 @@
+import pool from "../../../config/database.js";
+import ErrorAPI from "../../../shared/errors/AppError.js";
+
+export async function upsertProfessionalProfile({ userId, profession, overview, contactPhone, telegram, category, services }) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const categoryResult = await client.query(
+      "SELECT id FROM categories WHERE LOWER(name) = LOWER($1)",
+      [category]
+    );
+    const categoryId = categoryResult.rows[0]?.id;
+    if (!categoryId) throw new ErrorAPI("Choose a category that exists.", 400);
+
+    const { rows } = await client.query(
+      `INSERT INTO professional_profiles
+         (user_id, profession, overview, contact_phone, telegram, status)
+       VALUES ($1, $2, $3, $4, $5, 'draft')
+       ON CONFLICT (user_id) DO UPDATE SET
+         profession = EXCLUDED.profession,
+         overview = EXCLUDED.overview,
+         contact_phone = EXCLUDED.contact_phone,
+         telegram = EXCLUDED.telegram
+       RETURNING user_id, profession, overview, contact_phone, telegram, status`,
+      [userId, profession, overview, contactPhone, telegram]
+    );
+
+    const serviceIds = [];
+    for (const service of services) {
+      const serviceResult = await client.query(
+        `INSERT INTO services (category_id, name, details)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (category_id, name) DO UPDATE SET details = EXCLUDED.details
+         RETURNING id`,
+        [categoryId, service.name, service.details]
+      );
+      serviceIds.push(serviceResult.rows[0].id);
+    }
+
+    await client.query("DELETE FROM professional_services WHERE professional_id = $1", [userId]);
+    await client.query(
+      `INSERT INTO professional_services (professional_id, service_id)
+       SELECT $1, UNNEST($2::bigint[])`,
+      [userId, serviceIds]
+    );
+
+    await client.query("COMMIT");
+    return rows[0] ?? null;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -1,4 +1,11 @@
-import { isRegistered, loginRepo, registerRepo } from "./auth.repository.js";
+import { createHash, randomBytes } from "node:crypto";
+import {
+  createAuthSession,
+  deleteAuthSession,
+  isRegistered,
+  loginRepo,
+  registerRepo,
+} from "./auth.repository.js";
 import { hashPassword } from "../../shared/Hashing/password-hasher.js";
 import ErrorAPI from "../../shared/errors/AppError.js";
 async function register({ fullName, email, password }) {
@@ -7,11 +14,27 @@ async function register({ fullName, email, password }) {
   }
 
   const hashedPassword = await hashPassword(password);
-  return registerRepo({ fullName, email, hashedPassword });
+  const account = await registerRepo({ fullName, email, hashedPassword });
+  return createSessionFor(account);
 }
 
 async function login({ email, password }) {
-  return loginRepo(email, password);
+  const account = await loginRepo(email, password);
+  return createSessionFor(account);
 }
 
-export default { register, login };
+const SESSION_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
+
+async function createSessionFor(account) {
+  const token = randomBytes(32).toString("base64url");
+  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
+  await createAuthSession({ userId: account.id, tokenHash, expiresAt });
+  return { ...account, token, expiresAt: expiresAt.toISOString() };
+}
+
+async function logout(tokenHash) {
+  await deleteAuthSession(tokenHash);
+}
+
+export default { register, login, logout };

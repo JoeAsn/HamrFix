@@ -1,7 +1,13 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
-import { PROFESSIONALS, type SubCity } from "../data/catalog"
+import { CATEGORIES, PROFESSIONALS, type SubCity } from "../data/catalog"
 import type { AccountView, ProfessionalListing, Session } from "./types"
-import { loginAccount, registerAccount } from "../data/api"
+import {
+  loginAccount,
+  logoutAccount,
+  registerAccount,
+  updateProfessionalAccount,
+  updateResidentAccount,
+} from "../data/api"
 
 type AuthContextValue = {
   session: Session | null
@@ -13,8 +19,8 @@ type AuthContextValue = {
     phone: string
     area: Session["area"]
     photo: string
-  }) => void
-  updateProfessional: (listing: ProfessionalListing) => void
+  }) => Promise<string | null>
+  updateProfessional: (listing: ProfessionalListing) => Promise<string | null>
   enableProfessional: () => void
   setActiveView: (view: AccountView) => void
 }
@@ -31,6 +37,7 @@ function loadSession(): Session | null {
     if (!parsed?.email) return null
     return {
       ...parsed,
+      authToken: parsed.authToken ?? "",
       photo: parsed.photo ?? "",
       activeView: parsed.activeView ?? "resident",
       professional: parsed.professional
@@ -77,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             (pro) => `${pro.name.split(" ")[0].toLowerCase()}@hamrfix.et` === account.email.toLowerCase(),
           )
           persist({
+            authToken: account.token,
             name: account.fullName,
             email: account.email,
             phone: matchingPro?.phone ?? "",
@@ -110,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return error instanceof Error ? error.message : "Registration failed. Please try again."
         }
         persist({
+          authToken: account.token,
           name: account.fullName,
           email: account.email,
           phone: "",
@@ -121,15 +130,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null
       },
       logout() {
+        if (session?.authToken) void logoutAccount(session.authToken)
         persist(null)
       },
-      updateHousehold(input) {
-        if (!session) return
-        persist({ ...session, ...input })
+      async updateHousehold(input) {
+        if (!session) return "Sign in to update your account."
+        try {
+          await updateResidentAccount(session.authToken, {
+            name: input.name,
+            phone: input.phone,
+            area: input.area,
+          })
+          persist({ ...session, ...input })
+          return null
+        } catch (error) {
+          return error instanceof Error ? error.message : "Could not update your account."
+        }
       },
-      updateProfessional(listing) {
-        if (!session) return
-        persist({ ...session, professional: listing, phone: listing.phone || session.phone })
+      async updateProfessional(listing) {
+        if (!session) return "Sign in to update your professional profile."
+        try {
+          await updateProfessionalAccount(session.authToken, {
+            profession: listing.profession,
+            category: CATEGORIES.find((category) => category.id === listing.categoryId)?.name ?? "",
+            bio: listing.bio,
+            phone: listing.phone,
+            telegram: listing.telegram,
+            services: listing.services.map(({ name, description }) => ({ name, description })),
+          })
+          persist({ ...session, professional: listing, phone: listing.phone || session.phone })
+          return null
+        } catch (error) {
+          return error instanceof Error ? error.message : "Could not update your professional profile."
+        }
       },
       enableProfessional() {
         if (!session) return
